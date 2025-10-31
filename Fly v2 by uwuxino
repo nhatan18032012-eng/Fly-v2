@@ -1,0 +1,217 @@
+-- Full Fly Script with GUI + Mobile + Speed + Shift Lock + Animation + PlatformStand
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local runService = game:GetService("RunService")
+local uis = game:GetService("UserInputService")
+
+-- GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 250, 0, 150)
+frame.Position = UDim2.new(0, 50, 0, 50)
+frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0, 230, 0, 20)
+title.Position = UDim2.new(0, 10, 0, 5)
+title.Text = "by uwuxino | Rainbow 🌈"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.BackgroundTransparency = 1
+title.TextScaled = true
+title.Parent = frame
+
+-- Fly Button
+local flyButton = Instance.new("TextButton")
+flyButton.Size = UDim2.new(0, 230, 0, 40)
+flyButton.Position = UDim2.new(0, 10, 0, 30)
+flyButton.Text = "Fly: OFF"
+flyButton.BackgroundColor3 = Color3.fromRGB(80, 170, 255)
+flyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyButton.BorderSizePixel = 0
+flyButton.TextScaled = true
+flyButton.Style = Enum.ButtonStyle.RobloxRoundButton
+flyButton.Parent = frame
+
+-- Speed Display
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(0, 230, 0, 20)
+speedLabel.Position = UDim2.new(0, 10, 0, 75)
+speedLabel.Text = "Speed: 50"
+speedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextScaled = true
+speedLabel.Parent = frame
+
+-- Speed Buttons
+local speedUp = Instance.new("TextButton")
+speedUp.Size = UDim2.new(0, 100, 0, 25)
+speedUp.Position = UDim2.new(0, 10, 0, 95)
+speedUp.Text = "Speed +"
+speedUp.TextScaled = true
+speedUp.BackgroundColor3 = Color3.fromRGB(100, 200, 100)
+speedUp.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedUp.BorderSizePixel = 0
+speedUp.Parent = frame
+
+local speedDown = Instance.new("TextButton")
+speedDown.Size = UDim2.new(0, 100, 0, 25)
+speedDown.Position = UDim2.new(0, 120, 0, 95)
+speedDown.Text = "Speed -"
+speedDown.TextScaled = true
+speedDown.BackgroundColor3 = Color3.fromRGB(200, 100, 100)
+speedDown.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedDown.BorderSizePixel = 0
+speedDown.Parent = frame
+
+-- Mobile W/A/S/D Buttons
+local activeKeys = {}
+local buttons = {}
+local dirConfig = {
+    {Name="W", Pos=UDim2.new(0, 60, 0, 180)},
+    {Name="A", Pos=UDim2.new(0, 10, 0, 230)},
+    {Name="S", Pos=UDim2.new(0, 60, 0, 230)},
+    {Name="D", Pos=UDim2.new(0, 110, 0, 230)}
+}
+for _, cfg in ipairs(dirConfig) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 40, 0, 40)
+    btn.Position = cfg.Pos
+    btn.Text = cfg.Name
+    btn.TextScaled = true
+    btn.BackgroundColor3 = Color3.fromRGB(80, 80, 200)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.BorderSizePixel = 0
+    btn.Parent = screenGui
+    btn.Style = Enum.ButtonStyle.RobloxRoundButton
+    buttons[cfg.Name] = btn
+    btn.MouseButton1Down:Connect(function() activeKeys[cfg.Name] = true end)
+    btn.MouseButton1Up:Connect(function() activeKeys[cfg.Name] = false end)
+end
+
+-- Fly Variables
+local flying = false
+local flySpeed = 50
+local bodyVelocity
+local bodyGyro
+local shiftBlock = false
+local flyAnimTrack
+
+-- Fly Animation
+local flyAnimation = Instance.new("Animation")
+flyAnimation.AnimationId = "rbxassetid://1234567890" -- Thay bằng animation Fly hợp lệ
+
+local function disableAllAnimations(humanoid)
+    for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+        track:Stop()
+    end
+end
+
+local function enableFly()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local hrp = character:WaitForChild("HumanoidRootPart")
+    local humanoid = character:WaitForChild("Humanoid")
+
+    -- Tắt tất cả animation khác
+    disableAllAnimations(humanoid)
+
+    -- PlatformStand để không bị rơi animation
+    humanoid.PlatformStand = true
+
+    -- Shift Lock
+    uis.MouseBehavior = Enum.MouseBehavior.LockCenter
+
+    -- BodyVelocity & BodyGyro
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.MaxForce = Vector3.new(1e5,1e5,1e5)
+    bodyVelocity.Velocity = Vector3.new(0,0,0)
+    bodyVelocity.Parent = hrp
+
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.MaxTorque = Vector3.new(1e5,1e5,1e5)
+    bodyGyro.CFrame = hrp.CFrame
+    bodyGyro.Parent = hrp
+
+    -- Load và play animation Fly
+    flyAnimTrack = humanoid:LoadAnimation(flyAnimation)
+    flyAnimTrack.Priority = Enum.AnimationPriority.Action
+    flyAnimTrack:Play()
+end
+
+local function disableFly()
+    flying = false
+    flyButton.Text = "Fly: OFF"
+    uis.MouseBehavior = Enum.MouseBehavior.Default
+    if bodyVelocity then bodyVelocity:Destroy() end
+    if bodyGyro then bodyGyro:Destroy() end
+    if flyAnimTrack then flyAnimTrack:Stop() end
+
+    -- Khôi phục Humanoid để animation bình thường
+    local humanoid = player.Character and player.Character:FindFirstChildWhichIsA("Humanoid")
+    if humanoid then
+        humanoid.PlatformStand = false
+    end
+end
+
+-- Fly Toggle
+flyButton.MouseButton1Click:Connect(function()
+    if flying then disableFly() else flying = true; flyButton.Text="Fly: ON"; enableFly() end
+end)
+
+-- Speed control
+speedUp.MouseButton1Click:Connect(function()
+    flySpeed = flySpeed + 10
+    speedLabel.Text = "Speed: "..flySpeed
+end)
+speedDown.MouseButton1Click:Connect(function()
+    flySpeed = math.max(flySpeed-10,10)
+    speedLabel.Text = "Speed: "..flySpeed
+end)
+
+-- Shift Block
+uis.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.LeftShift then shiftBlock=true end
+end)
+uis.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.LeftShift then shiftBlock=false end
+end)
+
+-- Tắt Fly khi nhân vật chết, GUI vẫn còn
+player.CharacterAdded:Connect(function(character)
+    disableFly()
+end)
+
+-- Update Fly
+runService.RenderStepped:Connect(function()
+    if flying and bodyVelocity and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = player.Character.HumanoidRootPart
+        local cam = workspace.CurrentCamera
+        local moveDirection = Vector3.new()
+
+        -- Mobile buttons
+        if activeKeys["W"] then moveDirection = moveDirection + cam.CFrame.LookVector end
+        if activeKeys["S"] then moveDirection = moveDirection - cam.CFrame.LookVector end
+        if activeKeys["A"] then moveDirection = moveDirection - cam.CFrame.RightVector end
+        if activeKeys["D"] then moveDirection = moveDirection + cam.CFrame.RightVector end
+
+        -- Keyboard input
+        if uis:IsKeyDown(Enum.KeyCode.W) then moveDirection = moveDirection + cam.CFrame.LookVector end
+        if uis:IsKeyDown(Enum.KeyCode.S) then moveDirection = moveDirection - cam.CFrame.LookVector end
+        if uis:IsKeyDown(Enum.KeyCode.A) then moveDirection = moveDirection - cam.CFrame.RightVector end
+        if uis:IsKeyDown(Enum.KeyCode.D) then moveDirection = moveDirection + cam.CFrame.RightVector end
+        if uis:IsKeyDown(Enum.KeyCode.Space) then moveDirection = moveDirection + Vector3.new(0,1,0) end
+        if uis:IsKeyDown(Enum.KeyCode.LeftControl) then moveDirection = moveDirection - Vector3.new(0,1,0) end
+
+        if shiftBlock or moveDirection.Magnitude == 0 then
+            bodyVelocity.Velocity = Vector3.new(0,0,0)
+        else
+            bodyVelocity.Velocity = moveDirection.Unit * flySpeed
+            bodyGyro.CFrame = CFrame.new(hrp.Position, hrp.Position + moveDirection)
+        end
+    end
+end)
